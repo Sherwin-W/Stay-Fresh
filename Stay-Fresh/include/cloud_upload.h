@@ -15,28 +15,28 @@
 #include "secrets.h"
 
 // PlatformIO embeds certs/roots.pem in the firmware.
-extern const char cloudRootCertificates[]
-    asm("_binary_certs_roots_pem_start");
+extern const char cloudRootCertificates[] asm("_binary_certs_roots_pem_start");
 
 // A copy of the sensor values, passed safely to the network task.
-struct CloudReading {
-  uint32_t uptimeMs;       // device clock when the snapshot was taken
-  float temperatureC;      // NAN when unavailable
+struct CloudReading
+{
+  uint32_t uptimeMs;  // device clock when the snapshot was taken
+  float temperatureC; // NAN when unavailable
   float angleDeg;
-  bool doorOpen;           // false for "unknown" too: use doorState
+  bool doorOpen; // false for "unknown" too: use doorState
   bool alarmActive;
   uint32_t openDurationMs;
 
   // Extended fields: sent only when CLOUD_SEND_EXTENDED == 1 and the SQL
   // migration has been applied. The strings point at string literals.
-  uint32_t seq;            // snapshot counter since boot
-  int64_t measuredAtUnix;  // 0 when the clock is not NTP-synchronized yet
-  const char* doorState;       // closed | open | unknown
-  const char* closureSource;   // none | estimated | manual | reed
-  const char* calibrationState;// warmup | bias | awaiting_moves | calibrated | fault
-  const char* angleQuality;    // none | estimated | degraded
+  uint32_t seq;                 // snapshot counter since boot
+  int64_t measuredAtUnix;       // 0 when the clock is not NTP-synchronized yet
+  const char *doorState;        // closed | open | unknown
+  const char *closureSource;    // none | estimated | manual | reed
+  const char *calibrationState; // warmup | bias | awaiting_moves | calibrated | fault
+  const char *angleQuality;     // none | estimated | degraded
   bool sensorValid;
-  uint32_t sinceReferenceMs;   // time since the angle was last zeroed
+  uint32_t sinceReferenceMs; // time since the angle was last zeroed
   uint32_t missedSamples;
   uint32_t biasAdjustments;
   bool reedEnabled;
@@ -46,7 +46,8 @@ struct CloudReading {
 
 // Upload progress, read by the OLED code in the main loop. Written only by
 // the network task (single 32-bit writes, so no lock is needed).
-struct CloudStatus {
+struct CloudStatus
+{
   volatile bool wifi = false;
   volatile uint32_t okCount = 0;
   volatile uint32_t failCount = 0;
@@ -76,18 +77,20 @@ static uint32_t cloudTokenLifetimeMs = 0;
 // Never print the response from the authentication endpoint:
 // it contains access and refresh tokens.
 static int cloudPost(
-    const String& path,
-    const String& body,
+    const String &path,
+    const String &body,
     bool authenticated,
-    String& response) {
+    String &response)
+{
 
   // One TLS connection is kept open between uploads: a fresh handshake on
   // every request cost 1-3 s of latency on the ESP32.
   static WiFiClientSecure client;
   static bool clientConfigured = false;
-  if (!clientConfigured) {
+  if (!clientConfigured)
+  {
     client.setCACert(cloudRootCertificates);
-    client.setHandshakeTimeout(30);
+    client.setHandshakeTimeout(12); // seconds; a handshake normally takes ~5 s
     clientConfigured = true;
   }
 
@@ -98,14 +101,16 @@ static int cloudPost(
   int code = 0;
   // A kept-open connection may have been closed by the server while idle. If the
   // first attempt on a reused connection fails, reconnect and try once more.
-  for (int attempt = 0; attempt < 2; attempt++) {
+  for (int attempt = 0; attempt < 2; attempt++)
+  {
     const bool reused = client.connected();
     const uint32_t startMs = millis();
     http.setReuse(true);
-    http.setConnectTimeout(30000);
+    http.setConnectTimeout(8000); // was 30000: a dead connection stalled uploads ~1 min
     http.setTimeout(8000);
 
-    if (!http.begin(client, String(SUPABASE_URL) + path)) {
+    if (!http.begin(client, String(SUPABASE_URL) + path))
+    {
       return -1000;
     }
 
@@ -113,22 +118,24 @@ static int cloudPost(
     http.addHeader("Content-Type", "application/json");
     http.addHeader("Connection", "keep-alive");
 
-    if (authenticated) {
+    if (authenticated)
+    {
       http.addHeader(
-        "Authorization",
-        String("Bearer ") + cloudAccessToken
-      );
+          "Authorization",
+          String("Bearer ") + cloudAccessToken);
       http.addHeader("Prefer", "return=minimal");
     }
 
     code = http.POST(body);
 
-    if (code < 0 && reused && attempt == 0) {
+    if (code < 0 && reused && attempt == 0)
+    {
       http.end();
       client.stop();
       continue;
     }
-    if (!reused && code > 0) {
+    if (!reused && code > 0)
+    {
       cloudStatus.connects = cloudStatus.connects + 1;
       Serial.printf("[net] opened a new TLS connection (request took %lu ms)\n", (unsigned long)(millis() - startMs));
     }
@@ -139,25 +146,32 @@ static int cloudPost(
   // getString() on it can block until the 10 s HTTP timeout when the server
   // does not announce a length, which delayed every upload by ~10 s. Only read
   // the body when there is something to read (errors, and the sign-in reply).
-  if (code > 0 && !(authenticated && (code == 201 || code == 204))) {
+  if (code > 0 && !(authenticated && (code == 201 || code == 204)))
+  {
     response = http.getString();
   }
 
   http.end();
-  if (cfg::LOG_EACH_UPLOAD) Serial.printf("[net] connection kept open: %s\n", client.connected() ? "yes" : "NO");
+  if (cfg::LOG_EACH_UPLOAD)
+    Serial.printf("[net] connection kept open: %s\n", client.connected() ? "yes" : "NO");
   // A failed request may leave a dead socket: drop it so the next one reconnects.
-  if (code < 0 || code >= 400) client.stop();
+  if (code < 0 || code >= 400)
+    client.stop();
   return code;
 }
 
-static bool cloudAuthenticate() {
+static bool cloudAuthenticate()
+{
   bool refreshing = cloudRefreshToken.length() > 0;
 
   DynamicJsonDocument request(2048);
 
-  if (refreshing) {
+  if (refreshing)
+  {
     request["refresh_token"] = cloudRefreshToken;
-  } else {
+  }
+  else
+  {
     request["email"] = DEVICE_EMAIL;
     request["password"] = DEVICE_PASSWORD;
   }
@@ -166,17 +180,19 @@ static bool cloudAuthenticate() {
   serializeJson(request, body);
 
   String path = refreshing
-      ? "/auth/v1/token?grant_type=refresh_token"
-      : "/auth/v1/token?grant_type=password";
+                    ? "/auth/v1/token?grant_type=refresh_token"
+                    : "/auth/v1/token?grant_type=password";
 
   String response;
   int code = cloudPost(path, body, false, response);
 
-  if (code != 200) {
+  if (code != 200)
+  {
     Serial.printf("Supabase sign-in/refresh failed: %d\n", code);
 
     // An invalid refresh token requires a fresh password login.
-    if (refreshing && (code == 400 || code == 401)) {
+    if (refreshing && (code == 400 || code == 401))
+    {
       cloudRefreshToken = "";
     }
 
@@ -185,9 +201,16 @@ static bool cloudAuthenticate() {
     return false;
   }
 
-  DynamicJsonDocument result(16384);
+  // Keep only the three fields we need. Parsing the whole reply needed a 16 KB
+  // document every token refresh, which fragmented the heap TLS depends on.
+  StaticJsonDocument<96> filter;
+  filter["access_token"] = true;
+  filter["refresh_token"] = true;
+  filter["expires_in"] = true;
+  DynamicJsonDocument result(4096);
 
-  if (deserializeJson(result, response)) {
+  if (deserializeJson(result, response, DeserializationOption::Filter(filter)))
+  {
     Serial.println("Supabase: could not parse sign-in response.");
     return false;
   }
@@ -196,7 +219,8 @@ static bool cloudAuthenticate() {
   String refresh = result["refresh_token"].as<String>();
   uint32_t expiresIn = result["expires_in"] | 3600UL;
 
-  if (access.length() == 0 || refresh.length() == 0) {
+  if (access.length() == 0 || refresh.length() == 0)
+  {
     Serial.println("Supabase: sign-in response missing tokens.");
     return false;
   }
@@ -210,21 +234,23 @@ static bool cloudAuthenticate() {
   uint32_t refreshAfterSeconds =
       expiresIn > 60 ? expiresIn - 60 : 1;
 
-  if (refreshAfterSeconds > 86400UL) {
+  if (refreshAfterSeconds > 86400UL)
+  {
     refreshAfterSeconds = 86400UL;
   }
 
   cloudTokenLifetimeMs = refreshAfterSeconds * 1000UL;
 
   Serial.println(refreshing
-      ? "Supabase session refreshed."
-      : "Supabase signed in.");
+                     ? "Supabase session refreshed."
+                     : "Supabase signed in.");
 
   return true;
 }
 
 // Fills one JSON object with a reading.
-static void cloudFillJson(JsonObject document, const CloudReading& reading) {
+static void cloudFillJson(JsonObject document, const CloudReading &reading)
+{
   document["device_id"] = DEVICE_ID;
   document["uptime_ms"] = reading.uptimeMs;
   document["angle_deg"] = reading.angleDeg;
@@ -232,9 +258,12 @@ static void cloudFillJson(JsonObject document, const CloudReading& reading) {
   document["alarm_active"] = reading.alarmActive;
   document["open_duration_ms"] = reading.openDurationMs;
 
-  if (isfinite(reading.temperatureC)) {
+  if (isfinite(reading.temperatureC))
+  {
     document["temperature_c"] = reading.temperatureC;
-  } else {
+  }
+  else
+  {
     document["temperature_c"] = nullptr;
   }
 
@@ -251,97 +280,119 @@ static void cloudFillJson(JsonObject document, const CloudReading& reading) {
   document["missed_samples"] = reading.missedSamples;
   document["bias_adjustments"] = reading.biasAdjustments;
   document["reed_enabled"] = reading.reedEnabled;
-  if (reading.reedEnabled && reading.reedKnown) {
+  if (reading.reedEnabled && reading.reedKnown)
+  {
     document["reed_closed"] = reading.reedClosed;
-  } else {
+  }
+  else
+  {
     document["reed_closed"] = nullptr;
   }
 
   // measured_at only when the clock was synchronized at measurement time.
   // received_at (server arrival time) is always filled in by the database.
   char measuredAt[24];
-  if (reading.measuredAtUnix > 1700000000LL) {
+  if (reading.measuredAtUnix > 1700000000LL)
+  {
     time_t t = (time_t)reading.measuredAtUnix;
     struct tm utc;
     gmtime_r(&t, &utc);
     strftime(measuredAt, sizeof(measuredAt), "%Y-%m-%dT%H:%M:%SZ", &utc);
     document["measured_at"] = measuredAt;
-  } else {
+  }
+  else
+  {
     document["measured_at"] = nullptr;
   }
 #endif
-
 }
 
 // Uploads 1..n readings in ONE request (PostgREST accepts a JSON array), so a
 // slow connection never makes readings pile up or get dropped.
-static void cloudUploadReadings(const CloudReading* readings, int count) {
-  DynamicJsonDocument array(count * 1100 + 64);
-  JsonArray rows = array.to<JsonArray>();
-  for (int i = 0; i < count; i++) cloudFillJson(rows.createNestedObject(), readings[i]);
+static void cloudUploadReadings(const CloudReading *readings, int count)
+{
+  // Allocated once and reused: a fresh document + String on every upload
+  // (several per second while the door is open) fragmented the heap.
+  static DynamicJsonDocument array(CLOUD_QUEUE_DEPTH * 1100 + 64);
+  static String body;
+  JsonArray rows = array.to<JsonArray>(); // to<>() clears the previous batch
+  for (int i = 0; i < count; i++)
+    cloudFillJson(rows.createNestedObject(), readings[i]);
 
   // owner_id and received_at use their database defaults.
-  String body;
+  body = ""; // keeps its buffer
   serializeJson(array, body);
 
   String response;
   uint32_t startedMs = millis();
   int code = cloudPost(
-    "/rest/v1/fridge_readings",
-    body,
-    true,
-    response
-  );
+      "/rest/v1/fridge_readings",
+      body,
+      true,
+      response);
   uint32_t tookMs = millis() - startedMs;
 
   cloudStatus.lastCode = code;
   cloudStatus.lastTookMs = tookMs;
-  if (code == 201) {
+  if (code == 201)
+  {
     cloudStatus.lastOkMs = millis();
     cloudStatus.okCount = cloudStatus.okCount + 1;
     if (cfg::LOG_EACH_UPLOAD)
       Serial.printf("Supabase: %d reading%s saved (%lu ms).\n", count, count == 1 ? "" : "s", (unsigned long)tookMs);
-  } else {
+  }
+  else
+  {
     cloudStatus.failCount = cloudStatus.failCount + 1;
     Serial.printf("Supabase upload failed: %d (%lu ms)\n", code, (unsigned long)tookMs);
-    
-    if (code > 0) {
+
+    if (code > 0)
+    {
       Serial.print("Database error: ");
       Serial.println(response);
-    } else {
+    }
+    else
+    {
       Serial.print("Network error: ");
       Serial.println(HTTPClient::errorToString(code));
     }
 
-    if (code == 401) {
+    if (code == 401)
+    {
       cloudStatus.signedIn = false;
       cloudAccessToken = "";
     }
 
-    if (code == 403) {
+    if (code == 403)
+    {
       Serial.println("Check table grants and RLS policies.");
     }
   }
 }
 
-static void cloudTask(void*) {
+static void cloudTask(void *)
+{
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
 
-  for (;;) {
+  for (;;)
+  {
     cloudStatus.wifi = (WiFi.status() == WL_CONNECTED);
-    if (WiFi.status() != WL_CONNECTED) {
+    if (WiFi.status() != WL_CONNECTED)
+    {
       Serial.println("WiFi: connecting...");
       WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
       uint32_t started = millis();
 
       while (WiFi.status() != WL_CONNECTED &&
-             millis() - started < 15000UL) {
+             millis() - started < 15000UL)
+      {
         vTaskDelay(pdMS_TO_TICKS(250));
       }
 
-      if (WiFi.status() != WL_CONNECTED) {
+      if (WiFi.status() != WL_CONNECTED)
+      {
         Serial.println("WiFi unavailable; sensors keep running.");
         vTaskDelay(pdMS_TO_TICKS(10000));
         continue;
@@ -355,9 +406,14 @@ static void cloudTask(void*) {
       configTime(0, 0, "pool.ntp.org", "time.google.com");
     }
 
-    if (time(nullptr) < 1700000000) {
+    if (time(nullptr) < 1700000000)
+    {
       static bool saidWaiting = false;
-      if (!saidWaiting) { saidWaiting = true; Serial.println("Waiting for clock synchronization..."); }
+      if (!saidWaiting)
+      {
+        saidWaiting = true;
+        Serial.println("Waiting for clock synchronization...");
+      }
       configTime(0, 0, "pool.ntp.org", "time.google.com");
       vTaskDelay(pdMS_TO_TICKS(5000));
       continue;
@@ -366,9 +422,11 @@ static void cloudTask(void*) {
     bool tokenExpired =
         millis() - cloudTokenStarted >= cloudTokenLifetimeMs;
 
-    if (cloudAccessToken.length() == 0 || tokenExpired) {
-      if (!cloudAuthenticate()) {
-        vTaskDelay(pdMS_TO_TICKS(5000));  // handshakes fail now and then on weak Wi-Fi: retry soon
+    if (cloudAccessToken.length() == 0 || tokenExpired)
+    {
+      if (!cloudAuthenticate())
+      {
+        vTaskDelay(pdMS_TO_TICKS(5000)); // handshakes fail now and then on weak Wi-Fi: retry soon
         continue;
       }
     }
@@ -377,12 +435,14 @@ static void cloudTask(void*) {
     int count = 0;
 
     if (xQueueReceive(
-          cloudQueue,
-          &batch[0],
-          pdMS_TO_TICKS(1000)) == pdTRUE) {
+            cloudQueue,
+            &batch[0],
+            pdMS_TO_TICKS(1000)) == pdTRUE)
+    {
       count = 1;
       // Anything that queued up while the last request was running goes in the same request.
-      while (count < CLOUD_QUEUE_DEPTH && xQueueReceive(cloudQueue, &batch[count], 0) == pdTRUE) count++;
+      while (count < CLOUD_QUEUE_DEPTH && xQueueReceive(cloudQueue, &batch[count], 0) == pdTRUE)
+        count++;
 
       cloudUploadReadings(batch, count);
 
@@ -393,7 +453,8 @@ static void cloudTask(void*) {
   }
 }
 
-static void startCloudUpload() {
+static void startCloudUpload()
+{
   snprintf(cloudBootId, sizeof(cloudBootId), "%08x", (unsigned)esp_random());
 
   // Keep the most recent readings if the network falls behind.
@@ -401,32 +462,36 @@ static void startCloudUpload() {
   // is down for a while, only the newest few readings are kept.
   cloudQueue = xQueueCreate(CLOUD_QUEUE_DEPTH, sizeof(CloudReading));
 
-  if (cloudQueue == nullptr) {
+  if (cloudQueue == nullptr)
+  {
     Serial.println("Cloud upload: queue allocation failed.");
     return;
   }
 
   BaseType_t result = xTaskCreate(
-    cloudTask,
-    "SupabaseUpload",
-    16384,
-    nullptr,
-    1,
-    nullptr
-  );
+      cloudTask,
+      "SupabaseUpload",
+      16384,
+      nullptr,
+      1,
+      nullptr);
 
-  if (result != pdPASS) {
+  if (result != pdPASS)
+  {
     vQueueDelete(cloudQueue);
     cloudQueue = nullptr;
     Serial.println("Cloud upload: task creation failed.");
   }
 }
 
-static void queueCloudReading(const CloudReading& reading) {
-  if (cloudQueue != nullptr) {
-    if (xQueueSend(cloudQueue, &reading, 0) != pdTRUE) {
+static void queueCloudReading(const CloudReading &reading)
+{
+  if (cloudQueue != nullptr)
+  {
+    if (xQueueSend(cloudQueue, &reading, 0) != pdTRUE)
+    {
       CloudReading dropped;
-      xQueueReceive(cloudQueue, &dropped, 0);  // full: discard the oldest, keep the newest
+      xQueueReceive(cloudQueue, &dropped, 0); // full: discard the oldest, keep the newest
       xQueueSend(cloudQueue, &reading, 0);
     }
   }

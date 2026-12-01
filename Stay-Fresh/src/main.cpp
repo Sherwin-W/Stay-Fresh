@@ -315,8 +315,11 @@ void finishCalibration()
   {
     oledLog("Calib FAILED: redo");
     Serial.printf("\nCalibration movements were inconsistent: %s\n", calibration.result().message);
-    Serial.println("Keep the sensor firmly attached and start with the door CLOSED.");
-    printPrompt();
+    Serial.println("Keep the sensor firmly attached. Leave the door CLOSED; restarting calibration...");
+    // The session is finished after the 4th press, so pressing again would just
+    // fail again. Start over from the offset measurement (same as the 'c' command):
+    // this resets calState, the bias averager, the door estimator and the session.
+    startBiasMeasurement();
     return;
   }
   door.setCalibration(calibration.result().axis, calibration.result().openAngleDeg);
