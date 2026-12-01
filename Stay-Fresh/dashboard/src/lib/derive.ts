@@ -24,6 +24,7 @@ export const RANGES: TimeRange[] = [
   { key: "15m", label: "15 min", ms: 15 * 60_000 },
   { key: "1h", label: "1 hour", ms: 60 * 60_000 },
   { key: "6h", label: "6 hours", ms: 6 * 3_600_000 },
+  { key: "12h", label: "12 hours", ms: 12 * 3_600_000 },
   { key: "24h", label: "24 hours", ms: 24 * 3_600_000 },
   { key: "72h", label: "72 hours", ms: 72 * 3_600_000 },
 ];

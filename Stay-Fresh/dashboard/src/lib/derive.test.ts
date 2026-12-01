@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  GAP_BREAK_MS, buildSpans, evaluateTempAlerts, classifyFreshness, formatAge, formatNumber, mergeReadings, normalizeRow, splitSegments,
+  GAP_BREAK_MS, buildSpans, RANGES, evaluateTempAlerts, classifyFreshness, formatAge, formatNumber, mergeReadings, normalizeRow, splitSegments,
 } from "./derive";
 import type { RawRow } from "./types";
+
+describe("RANGES", () => {
+  it("offers a 12 hour range between 6 and 24 hours, in ascending order", () => {
+    const keys = RANGES.map((r) => r.key);
+    expect(keys.slice(0, 5)).toEqual(["15m", "1h", "6h", "12h", "24h"]);
+    expect(RANGES.find((r) => r.key === "12h")).toMatchObject({ label: "12 hours", ms: 12 * 3_600_000 });
+    const ms = RANGES.map((r) => r.ms);
+    expect(ms).toEqual([...ms].sort((a, b) => a - b));
+  });
+});
 
 const base = (o: Partial<RawRow> = {}): RawRow => ({
   id: "1", received_at: "2026-01-01T00:00:10Z", device_id: "fridge-05", uptime_ms: "5000",
