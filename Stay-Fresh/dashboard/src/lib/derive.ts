@@ -3,6 +3,11 @@ import type { DoorState, Freshness, RawRow, Reading, TimeRange } from "./types";
 /** Firmware uploads every 5 s while the door is closed (best effort) and
  *  every 1 s while it is open or the alarm is on, plus once per door/alarm change. */
 export const EXPECTED_INTERVAL_MS = 5_000;
+/** Firmware door alarm: buzzer starts after the door has been open this long (cfg::DOOR_OPEN_LIMIT_MS). */
+export const DOOR_OPEN_LIMIT_MS = 20_000;
+/** Firmware door hysteresis (cfg::OPEN_THRESHOLD_DEG / cfg::CLOSED_TOLERANCE_DEG). */
+export const OPEN_THRESHOLD_DEG = 7;
+export const CLOSED_TOLERANCE_DEG = 5;
 /** Up to this age we call the feed "live" (3 intervals + upload latency). */
 export const LIVE_MAX_AGE_MS = 15_000;
 /** Beyond this the displayed values are clearly old. */
@@ -150,8 +155,9 @@ export interface Span {
 /**
  * Timeline of door state built from snapshots. Each snapshot is assumed to
  * hold until the next one, but never for longer than GAP_BREAK_MS: beyond that
- * we show "no data" instead of pretending we know. Events shorter than the
- * 5 s sampling interval can be missed entirely.
+ * we show "no data" instead of pretending we know. The firmware uploads on
+ * every door/alarm change, so an opening is only missed if its snapshots never
+ * arrived (device offline, or its 8-reading upload queue overflowed).
  */
 export function buildSpans(rows: Reading[], gapMs = GAP_BREAK_MS): Span[] {
   const spans: Span[] = [];
@@ -173,7 +179,7 @@ export function buildSpans(rows: Reading[], gapMs = GAP_BREAK_MS): Span[] {
   return spans;
 }
 
-/** Plain-language quality labels for the calibration panel. */
+/** Plain-language quality labels for the measurement-quality panel. */
 export function describeAngleQuality(q: string | null): string {
   switch (q) {
     case "estimated": return "Estimated (gyro integration; drifts over time)";

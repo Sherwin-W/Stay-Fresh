@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import {
-  RANGES, TEMP_SAFE_MAX_C, ageMs, classifyFreshness, evaluateTempAlerts, describeAngleQuality, describeClosureSource,
+  RANGES, TEMP_SAFE_MAX_C, DOOR_OPEN_LIMIT_MS, OPEN_THRESHOLD_DEG, CLOSED_TOLERANCE_DEG, ageMs, classifyFreshness, evaluateTempAlerts, describeClosureSource,
   formatAge, formatDuration, formatNumber, type Point,
 } from "../lib/derive";
 import type { Reading } from "../lib/types";
@@ -72,7 +72,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
           <span aria-hidden="true">🌡</span>
           <div>
             <strong>Temperature has been above {TEMP_SAFE_MAX_C} °C for {formatDuration(tempAlerts.hot.durationMs)}.</strong>
-            <div className="small">Now {formatNumber(tempAlerts.hot.currentC)} °C. Food-safety limit is {TEMP_SAFE_MAX_C} °C; check the door and the food. This is the sensor-location temperature, which may differ from the fridge interior.</div>
+            <div className="small">Now {formatNumber(tempAlerts.hot.currentC)} °C. Food-safety limit is {TEMP_SAFE_MAX_C} °C; check the door and the food.</div>
           </div>
         </div>
       )}
@@ -90,7 +90,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
         <div className="alarm-banner" role="alert">
           <span aria-hidden="true">⚠</span>
           <div>
-            <strong>Alarm active: door has been open past the limit.</strong>
+            <strong>Alarm active: door has been open for more than {DOOR_OPEN_LIMIT_MS / 1000} s.</strong>
             <div className="small">{asOf}. Close the door; the alarm clears when closure is detected.</div>
           </div>
         </div>
@@ -128,7 +128,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
 
         <div className={`cards${stale ? " is-stale" : ""}`}>
           <article className="card">
-            <h2>Sensor temperature</h2>
+            <h2>Fridge temperature</h2>
             {latest && latest.temperatureC !== null ? (
               <p className="big" data-testid="temp-value">{formatNumber(latest.temperatureC)}<small>°C</small></p>
             ) : (
@@ -137,7 +137,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
             <p className="small muted">
               {latest && latest.temperatureC === null
                 ? "The BMP280 did not report a value in the last snapshot."
-                : "Air temperature where the sensor is mounted. On the outside of the door this is NOT the fridge interior."}
+                : "Air temperature inside the fridge, measured by the sensor in the middle of the fridge."}
               {stale && latest?.temperatureC !== null ? " Last known." : ""}
             </p>
           </article>
@@ -154,7 +154,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
                 </p>
                 <p className="small muted">
                   {latest.legacyDoorState
-                    ? "Older telemetry format: cannot report “unknown” or how closure was determined."
+                    ? "Gyro estimate. The device pauses uploads while the door state is unknown (e.g. before calibration)."
                     : `Closure: ${describeClosureSource(latest.closureSource)}`}
                 </p>
               </>
@@ -177,7 +177,7 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
               latest.doorState === "open" ? (
                 <>
                   <p className="big">{formatDuration(latest.openDurationMs)}</p>
-                  <p className="small muted">{asOf}. Not extrapolated; it can be several seconds behind.</p>
+                  <p className="small muted">{asOf}. Uploaded every second while open; alarm after {DOOR_OPEN_LIMIT_MS / 1000} s.</p>
                 </>
               ) : latest.doorState === "closed" ? (
                 <><p className="big">Not open</p><p className="small muted">{asOf}</p></>
@@ -223,23 +223,21 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
         <div className="grid">
           <section className="glass panel">
             <h2>Temperature</h2>
-            <p className="muted small">Sensor-location temperature, one point per upload (every 5 s, every 1 s while the door is open). Dashed line = 4 °C safety limit. Breaks mean no data, not zero.</p>
+            <p className="muted small">Fridge air temperature (sensor in the middle of the fridge), one point per reading (every 5 s, every 1 s while the door is open or the alarm is on). Dashed line = 4 °C safety limit. Breaks mean no data, not zero.</p>
             <LineChart title="Temperature" unit="°C" points={tempPoints} domain={domain} minSpan={2} refLine={{ v: TEMP_SAFE_MAX_C, label: "limit 4 °C" }} empty="No temperature readings in this window." />
           </section>
           <section className="glass panel">
             <h2>Door angle (estimate)</h2>
-            <p className="muted small">Gyro-integrated; drifts between closed references. Dashed line = “open” threshold.</p>
-            <LineChart title="Door angle" unit="°" digits={0} points={anglePoints} domain={domain} minSpan={20} refLine={{ v: 7, label: "open > 7°" }} empty="No angle estimates in this window." />
+            <p className="muted small">Gyro-integrated, so it drifts until the closed reference is reset (button press with the door shut). Dashed line = “open” threshold ({OPEN_THRESHOLD_DEG}°); the door counts as closed again at {CLOSED_TOLERANCE_DEG}° or less.</p>
+            <LineChart title="Door angle" unit="°" digits={0} points={anglePoints} domain={domain} minSpan={20} refLine={{ v: OPEN_THRESHOLD_DEG, label: `open > ${OPEN_THRESHOLD_DEG}°` }} empty="No angle estimates in this window." />
           </section>
           <section className="glass panel span2">
             <h2>Door &amp; alarm history</h2>
-            <p className="muted small">Built from snapshots uploaded on a best-effort basis (every 5 s, 1 s while open, and on every door change): openings shorter than a few seconds, or while the device was offline, can be missed, so this is not an exact event count.</p>
+            <p className="muted small">Built from uploaded snapshots (every 5 s, every 1 s while open, and immediately on every door or alarm change). Openings can still be missed if the device was offline or its upload queue overflowed, so this is not an exact event count.</p>
             <StateTimeline rows={rows} domain={domain} />
           </section>
         </div>
       )}
-
-      {latest && <QualityPanel latest={latest} />}
 
       {rows.length > 0 && (
         <section className="glass panel">
@@ -267,32 +265,10 @@ export function DashboardView({ deviceId, state, rangeKey, onRange, demo, onExit
       )}
 
       <footer className="muted small foot">
-        Open/closed is a gyro <em>estimate</em> unless a reed/Hall sensor reports it. Timestamps are when the server received each reading.
+        Open/closed is a gyro <em>estimate</em>. Timestamps are when the server received each reading;
+        the device sends queued readings together, so several can share an arrival time.
         This system does not measure humidity or water level.
       </footer>
     </div>
-  );
-}
-
-function QualityPanel({ latest }: { latest: Reading }) {
-  const yn = (v: boolean | null) => (v === null ? "Not reported" : v ? "Yes" : "No");
-  const n = (v: number | null) => (v === null ? "Not reported" : String(v)); // keeps a real 0 as "0"
-  return (
-    <section className="glass panel" aria-label="Measurement quality">
-      <h2>Calibration &amp; measurement quality</h2>
-      {!latest.extended && (
-        <p className="muted small">This firmware/database is using the original schema, so quality fields aren’t available. Apply <code>supabase/migrations/001_additive_telemetry.sql</code> and enable <code>CLOUD_SEND_EXTENDED</code> to see them.</p>
-      )}
-      <dl className="quality">
-        <div><dt>Calibration</dt><dd>{latest.calibrationState ?? "Not reported"}</dd></div>
-        <div><dt>Gyro sensor valid</dt><dd>{yn(latest.sensorValid)}</dd></div>
-        <div><dt>Angle quality</dt><dd>{describeAngleQuality(latest.angleQuality)}</dd></div>
-        <div><dt>Since last zero reference</dt><dd>{latest.sinceReferenceMs === null ? "Not reported" : formatDuration(latest.sinceReferenceMs)}</dd></div>
-        <div><dt>Missed gyro samples (since boot)</dt><dd>{n(latest.missedSamples)}</dd></div>
-        <div><dt>Bias refinements (since boot)</dt><dd>{n(latest.biasAdjustments)}</dd></div>
-        <div><dt>Reed/Hall sensor</dt><dd>{latest.reedEnabled === null ? "Not reported" : latest.reedEnabled ? `Enabled (${latest.reedClosed === null ? "state unknown" : latest.reedClosed ? "contact closed" : "contact open"})` : "Not installed"}</dd></div>
-        <div><dt>Firmware</dt><dd>{latest.firmwareVersion ?? "Not reported"}</dd></div>
-      </dl>
-    </section>
   );
 }
