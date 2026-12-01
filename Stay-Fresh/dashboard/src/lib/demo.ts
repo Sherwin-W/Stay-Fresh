@@ -1,9 +1,10 @@
 import type { Reading } from "./types";
+import { DOOR_OPEN_LIMIT_MS } from "./derive";
 
 /**
  * DEMO DATA. Synthetic, deterministic function of time. Used only when the
  * user explicitly switches demo mode on; it never touches Supabase and never
- * mixes with live data. Cycle: 10 min long, door open 3m20s-3m50s (alarm after 10 s).
+ * mixes with live data. Cycle: 10 min long, door open 3m20s-3m50s (alarm after 20 s, as on the device).
  */
 const CYCLE_MS = 600_000;
 
@@ -28,7 +29,7 @@ export function makeDemoReadings(nowMs: number, windowMs: number): Reading[] {
       angleDeg: angle,
       doorState: isOpen ? "open" : "closed",
       legacyDoorState: false,
-      alarmActive: isOpen && openFor >= 10_000,
+      alarmActive: isOpen && openFor >= DOOR_OPEN_LIMIT_MS,
       openDurationMs: isOpen ? openFor : 0,
       closureSource: isOpen ? "none" : "estimated",
       calibrationState: "calibrated",

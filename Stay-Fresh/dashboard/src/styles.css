@@ -145,10 +145,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .sw.unknown { background: repeating-linear-gradient(45deg, var(--door-unknown) 0 3px, transparent 3px 6px); }
 .sw.alarm { background: var(--bad); } .sw.nodata { background: transparent; }
 
-.quality { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 20px; margin: 0; }
-.quality div { display: grid; gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.quality dt { color: var(--muted); font-size: .8rem; } .quality dd { margin: 0; font-weight: 600; }
-
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
