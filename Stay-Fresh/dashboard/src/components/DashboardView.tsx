@@ -281,7 +281,7 @@ function QualityPanel({ latest }: { latest: Reading }) {
     <section className="glass panel" aria-label="Measurement quality">
       <h2>Calibration &amp; measurement quality</h2>
       {!latest.extended && (
-        <p className="muted small">This firmware/database is using the original schema, so quality fields aren’t available. Apply <code>supabase/migrations/001_additive_telemetry.sql</code> and enable <code>CLOUD_SEND_EXTENDED</code> to see them.</p>
+        <p className="muted small">This firmware/database is using the original schema, so quality fields are not available. Apply <code>supabase/migrations/001_additive_telemetry.sql</code> and enable <code>CLOUD_SEND_EXTENDED</code> to see them.</p>
       )}
       <dl className="quality">
         <div><dt>Calibration</dt><dd>{latest.calibrationState ?? "Not reported"}</dd></div>

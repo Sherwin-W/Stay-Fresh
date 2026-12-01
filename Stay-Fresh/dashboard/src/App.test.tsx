@@ -89,6 +89,13 @@ describe("dashboard", () => {
     render(<App />);
     expect(await screen.findByTestId("fetch-error")).toHaveTextContent("network down");
   });
+  it("does not show the alarm banner when the alarm is inactive", async () => {
+    fetchReadings.mockResolvedValue([row({ door_open: false, alarm_active: false }, 2)]);
+    render(<App />);
+    await screen.findByTestId("temp-value");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId("freshness-pill")).toHaveTextContent("Live");
+  });
 });
 
 describe("demo mode", () => {
