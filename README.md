@@ -6,8 +6,8 @@ All code lives in `Stay-Fresh/`; paths below are relative to that folder.
 
 | Document | What it covers |
 |---|---|
-| [TEST_PLAN.md](TEST_PLAN.md) | Logic, dashboard, bench, end-to-end and 72-hour tests |
-| [RUNBOOK.md](RUNBOOK.md) | What to do when the device stops reporting or misbehaves |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Logic, dashboard, bench, end-to-end and 72-hour tests |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | What to do when the device stops reporting or misbehaves |
 | [docs/adr/](docs/adr/) | Architecture decision records (why it's built this way) |
 | [docs/BOM.md](docs/BOM.md) | Bill of materials and unit cost |
 
@@ -153,14 +153,14 @@ Set `cfg::TEST_TEMP_ONLY = true` in `config.h` to upload temperature without a d
 | Extended mode (migration 001) | ⬜ not run |
 | Reed switch | ⬜ not tested (not fitted) |
 
-Full test procedures and the bench checklist are in [TEST_PLAN.md](TEST_PLAN.md).
+Full test procedures and the bench checklist are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
 ## Security
 
 - `include/secrets.h` and `dashboard/.env.local` are git-ignored. Run `git status` before committing to make sure neither is listed.
 - The dashboard only ever uses the **publishable** key. Never put a service-role or secret key in `dashboard/`.
 - Anyone with the publishable key, which ships in the dashboard's JavaScript, can read `fridge-05`'s readings. That's fine for a demo. For real use, drop the policy in 002 and require sign-in (see `supabase/proposals/device_sharing.sql`).
-- If a Wi-Fi or device-account password is ever shared or exposed, change it and reflash (see [RUNBOOK.md](RUNBOOK.md)).
+- If a Wi-Fi or device-account password is ever shared or exposed, change it and reflash (see [docs/RUNBOOK.md](docs/RUNBOOK.md)).
 
 ## Known limitations
 
