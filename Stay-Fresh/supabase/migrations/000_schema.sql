@@ -20,12 +20,12 @@
 create table if not exists public.fridge_readings (
   id                uuid        primary key default gen_random_uuid(),
   owner_id          uuid        not null default auth.uid()
-                                references auth.users (id) on delete cascade,
+                                references auth.users (id),
   received_at       timestamptz not null default now(),  -- server arrival time
   device_id         text        not null,
-  uptime_ms         bigint      not null check (uptime_ms >= 0),
-  temperature_c     real,                                -- NULL = no reading, never 0
-  angle_deg         real        not null,
+  uptime_ms         bigint      not null,
+  temperature_c     double precision,                                -- NULL = no reading, never 0
+  angle_deg         double precision not null,
   door_open         boolean     not null,
   alarm_active      boolean     not null,
   open_duration_ms  bigint      not null check (open_duration_ms >= 0)
