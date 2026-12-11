@@ -4,12 +4,12 @@ An ESP32 on a refrigerator door tracks the door angle with an MPU6050 gyro and t
 
 All code lives in `Stay-Fresh/`; paths below are relative to that folder.
 
-| Document | What it covers |
-|---|---|
-| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Logic, dashboard, bench, end-to-end and 72-hour tests |
-| [docs/RUNBOOK.md](docs/RUNBOOK.md) | What to do when the device stops reporting or misbehaves |
-| [docs/adr/](docs/adr/) | Architecture decision records (why it's built this way) |
-| [docs/BOM.md](docs/BOM.md) | Bill of materials and unit cost |
+| Document                               | What it covers                                           |
+| -------------------------------------- | -------------------------------------------------------- |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Logic, dashboard, bench, end-to-end and 72-hour tests    |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md)     | What to do when the device stops reporting or misbehaves |
+| [docs/adr/](docs/adr/)                 | Architecture decision records (why it's built this way)  |
+| [docs/BOM.md](docs/BOM.md)             | Bill of materials and unit cost                          |
 
 ```
 include/config.h         pins, thresholds, feature flags (edit the alarm time here)
@@ -28,14 +28,14 @@ dashboard/               React + TypeScript + Vite
 
 Full parts list and costs: [docs/BOM.md](docs/BOM.md).
 
-| Part | ESP32 pins | Placement |
-|---|---|---|
-| MPU6050 gyro | SDA 21, SCL 22 | Rigidly on the door |
-| BMP280 temperature | SDA 21, SCL 22, **VCC from GPIO25** | Inside the fridge, back of the middle compartment, cable through the hinge |
-| SSD1306 128×64 OLED (SPI) | CS 5, DC 16, RST 17, SCK 18, MOSI 23 | On the door |
-| Push button | GPIO32 to GND (internal pull-up) | On the door |
-| Passive buzzer | GPIO27 | On the door |
-| Power | USB, from a 5 V wall adapter | Outlet near the fridge |
+| Part                      | ESP32 pins                           | Placement                                                                  |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| MPU6050 gyro              | SDA 21, SCL 22                       | Rigidly on the door                                                        |
+| BMP280 temperature        | SDA 21, SCL 22, **VCC from GPIO25**  | Inside the fridge, back of the middle compartment, cable through the hinge |
+| SSD1306 128×64 OLED (SPI) | CS 5, DC 16, RST 17, SCK 18, MOSI 23 | On the door                                                                |
+| Push button               | GPIO32 to GND (internal pull-up)     | On the door                                                                |
+| Passive buzzer            | GPIO27                               | On the door                                                                |
+| Power                     | USB, from a 5 V wall adapter         | Outlet near the fridge                                                     |
 
 The BMP280 is powered from GPIO25 so the firmware can power-cycle it if it locks up. It measures the air where it is mounted, so keep it inside the fridge, away from the door gasket and vents.
 
@@ -44,7 +44,7 @@ The BMP280 is powered from GPIO25 so the firmware can power-cycle it if it locks
 ### 1. Supabase
 
 1. Create a Supabase project.
-2. In the SQL editor, run `supabase/migrations/000_schema.sql`. It creates `fridge_readings` with Row Level Security, lets the device insert its own rows, and lets owners read theirs. (This file was rebuilt from the code, not exported from the live project; it is still being checked against the real table.)
+2. In the SQL editor, run `supabase/migrations/000_schema.sql`. It creates `fridge_readings` with Row Level Security, lets the device insert its own rows, and lets owners read theirs.
 3. In Authentication, add a user for the device (email + password). This is the device account the firmware signs in as.
 4. Run `supabase/migrations/002_public_read.sql`. It lets the dashboard read `fridge-05` without signing in (read-only). Change the device ID in that file if yours differs.
 5. Optional: run `001_additive_telemetry.sql` and set `CLOUD_SEND_EXTENDED 1` (see Cloud upload).
@@ -92,22 +92,22 @@ After calibration, **pressing the button re-zeroes the angle and resets the door
 
 ### Alerts
 
-| Alert | Rule | Shown on |
-|---|---|---|
-| Door open | Open more than 20 s (`DOOR_OPEN_LIMIT_MS`) | **Buzzer**, OLED, dashboard |
-| Too warm | Above 4 °C for 1 h; clears below 3.7 °C | OLED, dashboard |
-| Temperature rising | Door closed; 5-min averages 15 min apart rise more than 0.3 °C | OLED |
+| Alert              | Rule                                                           | Shown on                    |
+| ------------------ | -------------------------------------------------------------- | --------------------------- |
+| Door open          | Open more than 20 s (`DOOR_OPEN_LIMIT_MS`)                     | **Buzzer**, OLED, dashboard |
+| Too warm           | Above 4 °C for 1 h; clears below 3.7 °C                        | OLED, dashboard             |
+| Temperature rising | Door closed; 5-min averages 15 min apart rise more than 0.3 °C | OLED                        |
 
 The dashboard computes its own temperature alerts in `dashboard/src/lib/derive.ts` with different rules: above 4 °C continuously for 1 h, or a fitted rise of at least 1 °C over 10 minutes in any door state. `DOOR_OFFSET_C` in `config.h` shifts only the device's limit. Temperature alerts never sound the buzzer. Thresholds in `config.h` are estimates and were not tuned on a real sensor.
 
 ### States
 
-| Field | Values |
-|---|---|
-| Door state | `closed`, `open`, `unknown` (not calibrated, or MPU6050 not answering) |
-| Closure source | `estimated` (gyro angle back within 5°), `manual` (button pressed), `reed`, `none` |
-| Angle quality | `none`, `estimated`, `degraded` (missed samples or sensor loss since the last zero) |
-| Calibration | `warmup`, `bias`, `awaiting_moves`, `calibrated`, `fault` |
+| Field          | Values                                                                              |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Door state     | `closed`, `open`, `unknown` (not calibrated, or MPU6050 not answering)              |
+| Closure source | `estimated` (gyro angle back within 5°), `manual` (button pressed), `reed`, `none`  |
+| Angle quality  | `none`, `estimated`, `degraded` (missed samples or sensor loss since the last zero) |
+| Calibration    | `warmup`, `bias`, `awaiting_moves`, `calibrated`, `fault`                           |
 
 An `unknown` door never starts an alarm. A door already open when its sensor fails keeps its timer and alarm.
 
@@ -143,15 +143,15 @@ Set `cfg::TEST_TEMP_ONLY = true` in `config.h` to upload temperature without a d
 
 ## Test status
 
-| Item | Status |
-|---|---|
-| Firmware compiles (default, reed on, extended on) | ✅ `pio run` |
-| Door, calibration and alert logic | ✅ 507 host-side checks on simulated data |
-| Dashboard typecheck, build, 29 tests | ✅ |
-| Real hardware: door detection, buzzer, button, BMP280 recovery, Wi-Fi loss | ✅ 72-hour unattended run, Nov 26–29, 2026: 98.11% telemetry coverage, ~99.70% delivery |
-| Anonymous access after migration 002 (read `fridge-05` only, writes denied) | ⬜ not re-verified with a live request |
-| Extended mode (migration 001) | ⬜ not run |
-| Reed switch | ⬜ not tested (not fitted) |
+| Item                                                                        | Status                                                                                  |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Firmware compiles (default, reed on, extended on)                           | ✅ `pio run`                                                                            |
+| Door, calibration and alert logic                                           | ✅ 507 host-side checks on simulated data                                               |
+| Dashboard typecheck, build, 29 tests                                        | ✅                                                                                      |
+| Real hardware: door detection, buzzer, button, BMP280 recovery, Wi-Fi loss  | ✅ 72-hour unattended run, Nov 26–29, 2026: 98.11% telemetry coverage, ~99.70% delivery |
+| Anonymous access after migration 002 (read `fridge-05` only, writes denied) | ⬜ not re-verified with a live request                                                  |
+| Extended mode (migration 001)                                               | ⬜ not run                                                                              |
+| Reed switch                                                                 | ⬜ not tested (not fitted)                                                              |
 
 Full test procedures and the bench checklist are in [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
 
