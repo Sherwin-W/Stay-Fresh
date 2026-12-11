@@ -4,6 +4,6 @@
 set -e
 cd "$(dirname "$0")/../.."
 mkdir -p tools/native_tests/build
-${CXX:-c++} -std=gnu++11 -Wall -Wextra -Werror -Iinclude \
+${CXX:-c++} -std=gnu++11 -Wall -Wextra -Werror -Wno-format-zero-length -Iinclude \
   tools/native_tests/test_door_logic.cpp -o tools/native_tests/build/test_door_logic -lm
 ./tools/native_tests/build/test_door_logic
