@@ -11,9 +11,9 @@ The firmware decides every alert itself:
 - **Temperature rising:** with the door closed, readings are averaged into 5-minute buckets. An alert fires if the newest bucket is more than 0.3 °C above the one 15 minutes earlier.
 - **Too warm:** above 4 °C for an hour, clearing 0.3 °C below the limit.
 
-Temperature alerts show on the OLED and the dashboard but don't sound the buzzer. The dashboard repeats the temperature checks in `derive.ts` for display.
+Temperature alerts show on the OLED but don't sound the buzzer. The dashboard computes its own temperature alerts in `derive.ts`, with different rules: rising means a fitted trend of at least +1 °C over 10 minutes, in any door state.
 
 ## Consequences
 - Alerts work with no Wi-Fi or Supabase.
 - The logic in `door_logic.h` has no hardware calls, so it is unit-tested on a laptop (`tools/native_tests`).
-- The thresholds live in two places, `config.h` and `derive.ts`, and have to be kept in step by hand.
+- The device and the dashboard can disagree about a temperature alert, because their rules differ and `DOOR_OFFSET_C` only shifts the device limit. Aligning them is future work.

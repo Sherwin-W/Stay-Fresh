@@ -44,7 +44,7 @@ The BMP280 is powered from GPIO25 so the firmware can power-cycle it if it locks
 ### 1. Supabase
 
 1. Create a Supabase project.
-2. In the SQL editor, run `supabase/migrations/000_schema.sql`. It creates `fridge_readings` with Row Level Security, lets the device insert its own rows, and lets owners read theirs.
+2. In the SQL editor, run `supabase/migrations/000_schema.sql`. It creates `fridge_readings` with Row Level Security, lets the device insert its own rows, and lets owners read theirs. (This file was rebuilt from the code, not exported from the live project; it is still being checked against the real table.)
 3. In Authentication, add a user for the device (email + password). This is the device account the firmware signs in as.
 4. Run `supabase/migrations/002_public_read.sql`. It lets the dashboard read `fridge-05` without signing in (read-only). Change the device ID in that file if yours differs.
 5. Optional: run `001_additive_telemetry.sql` and set `CLOUD_SEND_EXTENDED 1` (see Cloud upload).
